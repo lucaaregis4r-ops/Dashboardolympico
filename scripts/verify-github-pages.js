@@ -19,6 +19,7 @@ const required = [
   "styles.css",
   "theme-flat.css",
   "app.js",
+  "features.js",
   "analysis.js",
   "deployment-config.js",
   "manifest.webmanifest",
@@ -27,6 +28,7 @@ const required = [
   "data/athletes.json",
   "data/attendance.json",
   "data/physiotherapy.json",
+  "data/snapshots.json",
   "data/build-info.json",
   "LEIA-ME-PUBLICACAO.txt",
 ];
