@@ -8,6 +8,8 @@ function createRouter(handlers) {
     handleExportPdf,
     handleExportWeeklyKit,
     handlePrintReport,
+    handleSnapshotsApi,
+    handleSnapshotSaveApi,
     resolveStaticFilePath,
     serveFile,
   } = handlers;
@@ -102,6 +104,42 @@ function createRouter(handlers) {
         response.end(
           JSON.stringify({
             message: "Nao foi possivel gerar o kit semanal agora.",
+            details: error.message,
+          })
+        );
+      }
+      return;
+    }
+
+    if (requestUrl.pathname === "/api/snapshots") {
+      try {
+        await handleSnapshotsApi(response);
+      } catch (error) {
+        response.writeHead(500, {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+        });
+        response.end(
+          JSON.stringify({
+            message: "Nao foi possivel carregar os snapshots agora.",
+            details: error.message,
+          })
+        );
+      }
+      return;
+    }
+
+    if (requestUrl.pathname === "/api/snapshots/save") {
+      try {
+        await handleSnapshotSaveApi(request, response);
+      } catch (error) {
+        response.writeHead(500, {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+        });
+        response.end(
+          JSON.stringify({
+            message: "Nao foi possivel salvar o snapshot agora.",
             details: error.message,
           })
         );

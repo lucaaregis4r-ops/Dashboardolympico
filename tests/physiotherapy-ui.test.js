@@ -118,7 +118,7 @@ test("estrutura principal possui atalhos e anuncios acessiveis", () => {
 });
 
 test("graficos e alternancia de modo possuem semantica assistiva", () => {
-  assert.equal((html.match(/<canvas[^>]*role="img"[^>]*aria-label=/g) || []).length, 4);
+  assert.equal((html.match(/<canvas[^>]*role="img"[^>]*aria-label=/g) || []).length, 5);
   assert.match(html, /class="mode-switch" role="tablist"/);
   assert.match(html, /id="athlete-mode-button"[^>]*role="tab"[^>]*aria-selected="true"/);
   assert.match(app, /setAttribute\("aria-selected", String\(state\.viewMode === "athlete"\)\)/);

@@ -12,6 +12,7 @@ const { listAttendanceTeams } = require("./config/data-sources");
 const { getAttendanceData } = require("./integrations/attendance");
 const { getWellnessRows } = require("./integrations/wellness");
 const { applyAttendanceActivity } = require("./domain/attendance-reconciliation");
+const { saveSnapshot, loadSnapshots } = require("./domain/snapshots");
 const Analysis = require("../client/analysis");
 const { createRouter } = require("./routes/api");
 
@@ -624,10 +625,15 @@ function extractPrimaryAthleteRoster(rows) {
   );
 }
 
+
 async function fetchAthletesData() {
   const [wellnessRows, attendanceData] = await Promise.all([getWellnessRows(), getAttendanceData()]);
-  return transformRows(wellnessRows, { attendanceData });
+  const payload = transformRows(wellnessRows, { attendanceData });
+  // Preserva os dados brutos de presença para uso no relatório de lacunas
+  payload._rawAttendanceData = attendanceData || null;
+  return payload;
 }
+
 
 function normalizeHeaderKey(value) {
   return normalizeKey(value).replace(/[^A-Z0-9]+/g, "");
@@ -1052,6 +1058,9 @@ async function handleAttendanceApi(requestUrl, response) {
   );
   const summary = buildAttendanceSummary(items);
 
+  // --- Relatório de lacunas: atletas presentes sem check-in de bem-estar ---
+  const gapReport = buildGapReport(payload);
+
   response.writeHead(200, {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
@@ -1074,9 +1083,125 @@ async function handleAttendanceApi(requestUrl, response) {
           : null,
       },
       items,
+      gapReport,
     })
   );
 }
+
+/**
+ * Constrói o relatório de lacunas de bem-estar para os últimos 7 dias.
+ * Para cada equipe × dia de treino: lista atletas presentes sem check-in de bem-estar.
+ * @param {object} payload — resultado de fetchAthletesData()
+ * @returns {Array<{teamName: string, date: string, missingCheckins: string[], totalPresent: number, totalWithCheckin: number}>}
+ */
+function buildGapReport(payload) {
+  const rawAttendance = payload._rawAttendanceData;
+  if (!rawAttendance || !Array.isArray(rawAttendance.teams)) return [];
+
+  // Mapa de check-ins de bem-estar: normalizedAthleteName|normalizedTeam -> Set<'YYYY-MM-DD'>
+  const wellnessByKey = new Map();
+  for (const athlete of payload.athletes || []) {
+    const teamKey = normalizeKey(athlete.category);
+    const athleteKey = normalizeKey(athlete.name);
+    const mapKey = `${athleteKey}|${teamKey}`;
+    const dates = new Set(
+      (athlete.entries || [])
+        .map((entry) => entry.timestampIso?.slice(0, 10))
+        .filter(Boolean)
+    );
+    wellnessByKey.set(mapKey, dates);
+  }
+
+  const referenceDate = payload.updatedAt
+    ? payload.updatedAt.slice(0, 10)
+    : new Date().toISOString().slice(0, 10);
+  const sevenDaysAgo = new Date(Date.parse(`${referenceDate}T00:00:00Z`) - 6 * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
+
+  const result = [];
+
+  for (const team of rawAttendance.teams) {
+    const recentDates = (team.sessionDates || []).filter(
+      (date) => date >= sevenDaysAgo && date <= referenceDate
+    );
+
+    for (const date of recentDates) {
+      const presentRecords = (team.records || []).filter(
+        (record) => record.date === date && record.present
+      );
+      if (!presentRecords.length) continue;
+
+      const missingCheckins = [];
+      let totalWithCheckin = 0;
+
+      for (const record of presentRecords) {
+        const teamKey = normalizeKey(team.teamName);
+        const athleteKey = normalizeKey(record.athleteName);
+        const mapKey = `${athleteKey}|${teamKey}`;
+        const wellnessDates = wellnessByKey.get(mapKey);
+        const hasCheckin = wellnessDates ? wellnessDates.has(date) : false;
+        if (hasCheckin) {
+          totalWithCheckin += 1;
+        } else {
+          missingCheckins.push(record.athleteName);
+        }
+      }
+
+      if (missingCheckins.length > 0) {
+        result.push({
+          teamName: team.teamName,
+          date,
+          missingCheckins,
+          totalPresent: presentRecords.length,
+          totalWithCheckin,
+        });
+      }
+    }
+  }
+
+  // Ordena por data descendente, depois por equipe
+  result.sort(
+    (a, b) => b.date.localeCompare(a.date) || a.teamName.localeCompare(b.teamName, "pt-BR")
+  );
+  return result;
+}
+
+/**
+ * Retorna os últimos 12 snapshots semanais salvos.
+ */
+async function handleSnapshotsApi(response) {
+  const snapshots = await loadSnapshots(12);
+  response.writeHead(200, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+  });
+  response.end(JSON.stringify({ snapshots }));
+}
+
+/**
+ * Dispara o salvamento do snapshot da semana atual com os dados ao vivo.
+ */
+async function handleSnapshotSaveApi(request, response) {
+  if (request.method !== "POST") {
+    response.writeHead(405, { "Content-Type": "application/json; charset=utf-8" });
+    response.end(JSON.stringify({ message: "Metodo nao permitido. Use POST." }));
+    return;
+  }
+
+  const payload = await fetchAthletesData();
+  const attendanceItems = (payload.attendance?.roster || []);
+  const attendancePayload = { items: attendanceItems };
+
+  const snapshot = await saveSnapshot(payload, attendancePayload);
+  response.writeHead(200, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+  });
+  response.end(JSON.stringify({ saved: true, snapshot }));
+}
+
+
 
 async function fetchPsychologyDemandsData() {
   try {
@@ -3165,6 +3290,8 @@ const router = createRouter({
   handleExportPdf,
   handleExportWeeklyKit,
   handlePrintReport,
+  handleSnapshotsApi,
+  handleSnapshotSaveApi,
   resolveStaticFilePath,
   serveFile,
 });

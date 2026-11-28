@@ -142,6 +142,8 @@ const elements = {
   quickRiskButton: document.querySelector("#quick-risk-button"),
   navScienceButton: document.querySelector("#nav-science-button"),
   quickScienceButton: document.querySelector("#quick-science-button"),
+  navPainmapButton: document.querySelector("#nav-painmap-button"),
+  navSnapshotsButton: document.querySelector("#nav-snapshots-button"),
   topbarEyebrow: document.querySelector("#topbar-eyebrow"),
   topbarTitle: document.querySelector("#topbar-title"),
   topbarActions: document.querySelector("#topbar-actions"),
@@ -151,6 +153,8 @@ const elements = {
   riskBannerDesc: document.querySelector("#risk-banner-desc"),
   riskBannerAction: document.querySelector("#risk-banner-action"),
   riskWorkspace: document.querySelector("#risk-workspace"),
+  painmapWorkspace: document.querySelector("#painmap-workspace"),
+  snapshotsWorkspace: document.querySelector("#snapshots-workspace"),
   riskUpdatedAt: document.querySelector("#risk-updated-at"),
   riskRefreshBtn: document.querySelector("#risk-refresh-btn"),
   riskStats: document.querySelector("#risk-stats"),
@@ -2450,6 +2454,10 @@ function renderPhysiotherapy() {
     elements.physiotherapyState.textContent = "Nenhum registro encontrado com os filtros atuais.";
     elements.physiotherapyState.className = "physio-state";
   }
+
+  if (typeof renderRTPPanel === "function") {
+    renderRTPPanel(items, state.athletes);
+  }
 }
 
 async function loadPhysiotherapy(force = false) {
@@ -2600,6 +2608,10 @@ function renderAttendance() {
     elements.attendanceState.className = "physio-state";
   } else {
     elements.attendanceState.className = "physio-state hidden";
+  }
+
+  if (typeof renderGapReport === "function") {
+    renderGapReport(state.athletes, state.attendance);
   }
 }
 
@@ -2877,7 +2889,10 @@ function renderActiveWorkspace() {
   const isAttendance = state.activeSection === "attendance";
   const isScience = state.activeSection === "science";
   const isRisk = state.activeSection === "risk";
-  elements.panelWorkspace.classList.toggle("hidden", isCalendar || isPhysiotherapy || isAttendance || isScience || isRisk);
+  const isPainMap = state.activeSection === "painmap";
+  const isSnapshots = state.activeSection === "snapshots";
+
+  elements.panelWorkspace.classList.toggle("hidden", isCalendar || isPhysiotherapy || isAttendance || isScience || isRisk || isPainMap || isSnapshots);
   elements.calendarWorkspace.classList.toggle("hidden", !isCalendar);
   elements.physiotherapyWorkspace.classList.toggle("hidden", !isPhysiotherapy);
   elements.attendanceWorkspace.classList.toggle("hidden", !isAttendance);
@@ -2887,8 +2902,17 @@ function renderActiveWorkspace() {
   if (elements.riskWorkspace) {
     elements.riskWorkspace.classList.toggle("hidden", !isRisk);
   }
-  elements.stats.classList.toggle("hidden", isPhysiotherapy || isAttendance || isScience || isRisk);
-  elements.topbarActions.classList.toggle("hidden", isPhysiotherapy || isAttendance || isScience || isRisk);
+  if (elements.painmapWorkspace) {
+    elements.painmapWorkspace.classList.toggle("hidden", !isPainMap);
+  }
+  if (elements.snapshotsWorkspace) {
+    elements.snapshotsWorkspace.classList.toggle("hidden", !isSnapshots);
+  }
+
+  const hideChrome = isPhysiotherapy || isAttendance || isScience || isRisk || isPainMap || isSnapshots;
+  elements.stats.classList.toggle("hidden", hideChrome);
+  elements.topbarActions.classList.toggle("hidden", hideChrome);
+
   if (isRisk) {
     elements.topbarEyebrow.textContent = "Prevenção & Salvaguarda";
     elements.topbarTitle.textContent = "Radar de Sobrecarga & Risco";
@@ -2896,6 +2920,18 @@ function renderActiveWorkspace() {
   } else if (isScience) {
     elements.topbarEyebrow.textContent = "Ciência do Esporte";
     elements.topbarTitle.textContent = "Fundamentação & Diretrizes Práticas";
+  } else if (isPainMap) {
+    elements.topbarEyebrow.textContent = "Epidemiologia";
+    elements.topbarTitle.textContent = "Mapa de Dores Anatômicas";
+    if (typeof renderPainMap === "function") {
+      renderPainMap(state.athletes);
+    }
+  } else if (isSnapshots) {
+    elements.topbarEyebrow.textContent = "Acompanhamento Longitudinal";
+    elements.topbarTitle.textContent = "Histórico Semanal";
+    if (typeof loadSnapshots === "function") {
+      loadSnapshots();
+    }
   } else if (isPhysiotherapy) {
     elements.topbarEyebrow.textContent = "Núcleo de saúde";
     elements.topbarTitle.textContent = "Fisioterapia";
@@ -3067,6 +3103,9 @@ function renderPanel() {
       state.controls.sample.metric,
       athlete.name
     );
+    if (typeof renderMicrocyclePanel === "function") {
+      renderMicrocyclePanel(athlete, state.updatedAt, athlete.category);
+    }
     return;
   }
 
@@ -3090,6 +3129,9 @@ function renderPanel() {
   );
   createSampleChart(sampleValues, state.controls.sample.metric);
   renderDistributionReport(sampleValues, state.controls.sample.metric, teamName);
+  if (typeof renderMicrocyclePanel === "function") {
+    renderMicrocyclePanel(getAthletesByTeam(teamName), state.updatedAt, teamName);
+  }
 }
 
 function selectAthlete(athleteId) {
@@ -3119,6 +3161,8 @@ function setSidebarActive(target) {
     attendance: elements.navAttendanceButton,
     risk: elements.navRiskButton,
     science: elements.navScienceButton,
+    painmap: elements.navPainmapButton,
+    snapshots: elements.navSnapshotsButton,
   };
 
   Object.entries(mapping).forEach(([key, button]) => {
@@ -3929,6 +3973,24 @@ if (elements.riskLevelFilter) {
   elements.riskLevelFilter.addEventListener("change", (e) => {
     state.risk.filters.level = e.target.value;
     renderRiskWorkspace();
+  });
+}
+
+if (elements.navPainmapButton) {
+  elements.navPainmapButton.addEventListener("click", () => {
+    state.activeSection = "painmap";
+    setSidebarActive("painmap");
+    renderActiveWorkspace();
+    elements.painmapWorkspace?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+}
+
+if (elements.navSnapshotsButton) {
+  elements.navSnapshotsButton.addEventListener("click", () => {
+    state.activeSection = "snapshots";
+    setSidebarActive("snapshots");
+    renderActiveWorkspace();
+    elements.snapshotsWorkspace?.scrollIntoView({ behavior: "smooth", block: "start" });
   });
 }
 

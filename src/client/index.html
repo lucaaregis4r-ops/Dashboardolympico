@@ -112,6 +112,12 @@
           <button class="sidebar__link" id="nav-science-button" type="button" aria-controls="science-workspace">
             Ciência & Metodologia
           </button>
+          <button class="sidebar__link" id="nav-painmap-button" type="button" aria-controls="painmap-workspace">
+            Mapa de Dores
+          </button>
+          <button class="sidebar__link" id="nav-snapshots-button" type="button" aria-controls="snapshots-workspace">
+            Histórico Semanal
+          </button>
           <a
             class="sidebar__link sidebar__link--ghost"
             href="https://drive.google.com/drive/folders/1JWrUMVtkYrH2geuaoPN3hiFWz4zncno0"
@@ -224,6 +230,19 @@
                 </div>
 
                 <div class="detail__highlights" id="detail-highlights"></div>
+
+                <section class="microcycle-panel hidden" id="microcycle-panel" aria-label="Comparativo de microciclos">
+                  <div class="microcycle-panel__head">
+                    <div>
+                      <p class="chart-card__eyebrow">Semana atual vs. anterior</p>
+                      <h3>Comparativo de Microciclos</h3>
+                    </div>
+                    <button class="button button--ghost" id="whatsapp-copy-btn" type="button" title="Copiar resumo formatado para WhatsApp">
+                      📋 Copiar resumo WhatsApp
+                    </button>
+                  </div>
+                  <div class="microcycle-grid" id="microcycle-grid"></div>
+                </section>
 
                 <section class="training-panel hidden" id="training-panel">
                   <div class="training-panel__head">
@@ -407,7 +426,15 @@
               <span>Janela móvel de 7 dias</span>
             </div>
             <div class="physio-state hidden" id="attendance-state" role="status" aria-live="polite"></div>
-            <div class="attendance-table-shell">
+                <div class="gap-report" id="gap-report" aria-label="Gap Report — Treinou sem check-in">
+              <div class="gap-report__head">
+                <p class="chart-card__eyebrow">Monitoramento de adesão</p>
+                <h4>Atletas que treinaram sem fazer check-in</h4>
+                <p class="gap-report__hint">Atletas com presença registrada na chamada mas sem resposta PSR no mesmo dia (últimos 7 dias).</p>
+              </div>
+              <div id="gap-report-list" class="gap-report__list"></div>
+            </div>
+        <div class="attendance-table-shell">
               <table class="attendance-table">
                 <thead>
                   <tr>
@@ -477,6 +504,14 @@
               <span>Consulta somente leitura</span>
             </div>
 
+            <section class="rtp-panel hidden" id="rtp-panel" aria-label="Monitoramento de retorno pós-alta">
+              <div class="rtp-panel__head">
+                <p class="chart-card__eyebrow">Pós-alta e reintegração</p>
+                <h4>Linha do Tempo — Retorno à Prática</h4>
+                <p>Atletas em veto parcial ou nos primeiros 21 dias após alta. Cruzamento de indicadores clínicos com resposta fisiológica.</p>
+              </div>
+              <div id="rtp-list" class="rtp-list"></div>
+            </section>
             <div class="physio-state hidden" id="physiotherapy-state" role="status" aria-live="polite"></div>
             <div class="physio-list" id="physiotherapy-list"></div>
           </section>
@@ -783,6 +818,112 @@
             </div>
           </section>
 
+          <section class="painmap-workspace hidden" id="painmap-workspace" aria-label="Mapa de concentração de dores">
+            <article class="physio-hero">
+              <div>
+                <p class="chart-card__eyebrow">Epidemiologia de lesões</p>
+                <h3>Mapa de Dores por Região Anatômica</h3>
+                <p>Concentração de relatos de dor por região corporal, equipe e período. Identifica padrões de sobrecarga regional e gestos esportivos de risco.</p>
+              </div>
+              <div class="physio-hero__status">
+                <span>Janela de análise</span>
+                <strong id="painmap-updated-at">—</strong>
+              </div>
+            </article>
+
+            <div class="physio-filters" aria-label="Filtros do mapa de dores">
+              <label class="field">
+                <span>Equipe</span>
+                <select id="painmap-team"><option value="">Todas as equipes</option></select>
+              </label>
+              <label class="field">
+                <span>Período</span>
+                <select id="painmap-period">
+                  <option value="7">Últimos 7 dias</option>
+                  <option value="30" selected>Últimos 30 dias</option>
+                  <option value="90">Últimos 90 dias</option>
+                  <option value="all">Todo o histórico</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Dor mínima</span>
+                <select id="painmap-min-pain">
+                  <option value="1">≥ 1 (qualquer dor)</option>
+                  <option value="4" selected>≥ 4 (moderada)</option>
+                  <option value="6">≥ 6 (intensa)</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="physio-results__bar">
+              <p id="painmap-results-count" aria-live="polite">Carregando mapa de dores...</p>
+              <span>Baseado nos relatos de dor dos check-ins</span>
+            </div>
+
+            <div id="painmap-content" class="painmap-content">
+              <div class="painmap-grid" id="painmap-regions"></div>
+              <div class="painmap-athletes" id="painmap-athletes-list"></div>
+            </div>
+          </section>
+
+          <section class="snapshots-workspace hidden" id="snapshots-workspace" aria-label="Histórico semanal de indicadores">
+            <article class="physio-hero">
+              <div>
+                <p class="chart-card__eyebrow">Longitudinal · Microciclos</p>
+                <h3>Histórico Semanal de Indicadores</h3>
+                <p>Evolução semana a semana dos indicadores fisiológicos e de prontidão por equipe. Identifica tendências de carga ao longo da temporada.</p>
+              </div>
+              <div class="physio-hero__status">
+                <span>Snapshots salvos</span>
+                <strong id="snapshots-count">—</strong>
+                <button class="physio-refresh" id="snapshots-save-btn" type="button">Salvar snapshot atual</button>
+              </div>
+            </article>
+
+            <div class="physio-filters" aria-label="Filtros do histórico semanal">
+              <label class="field">
+                <span>Equipe</span>
+                <select id="snapshots-team"><option value="">Todas as equipes</option></select>
+              </label>
+              <label class="field">
+                <span>Semanas</span>
+                <select id="snapshots-weeks">
+                  <option value="4">Últimas 4 semanas</option>
+                  <option value="8" selected>Últimas 8 semanas</option>
+                  <option value="12">Últimas 12 semanas</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="physio-results__bar">
+              <p id="snapshots-results-count" aria-live="polite">Carregando histórico...</p>
+              <span>Snapshots semanais automáticos</span>
+            </div>
+
+            <div id="snapshots-content" class="snapshots-content">
+              <div class="snapshots-chart-shell">
+                <canvas id="snapshots-chart" role="img" aria-label="Gráfico de evolução semanal por equipe"></canvas>
+              </div>
+              <div class="snapshots-table-shell">
+                <table class="attendance-table snapshots-table">
+                  <thead>
+                    <tr>
+                      <th>Semana</th>
+                      <th>Equipe</th>
+                      <th>Atletas</th>
+                      <th>Hooper Médio</th>
+                      <th>Recuperação Média</th>
+                      <th>ACWR Médio</th>
+                      <th>Dor Média</th>
+                      <th>Em Atenção</th>
+                    </tr>
+                  </thead>
+                  <tbody id="snapshots-table-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
         </main>
       </div>
     </div>
@@ -866,6 +1007,7 @@
     <script src="deployment-config.js"></script>
     <script src="analysis.js" defer></script>
     <script src="app.js" defer></script>
+    <script src="features.js" defer></script>
     <script>
       if ("serviceWorker" in navigator) {
         window.addEventListener("load", () => {
